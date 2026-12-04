@@ -12,7 +12,7 @@ OpenSSH and Go.
 
 ```diff
 -    ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
-+    ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:prime256v1:secp384r1;
++    ssl_ecdh_curve *X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:prime256v1:secp384r1;
 -KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512
 +KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512
  go 1.21
@@ -78,6 +78,7 @@ python3 $CF scan path/to/repo                   # report findings
 python3 $CF fix path/to/repo                    # show the diff
 python3 $CF fix path/to/repo --write            # apply it
 python3 $CF fix path/to/repo --write --strongest  # strongest-first ordering (see below)
+python3 $CF fix path/to/repo --write --openssh 9.6 # SSH lists are only changed with the OpenSSH version (sshd -V)
 ```
 
 ### In CI

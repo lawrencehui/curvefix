@@ -19,15 +19,30 @@
 
 ## Fix
 
-A plain list gains `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`
-in front. A `-` list that removes the post-quantum names is reported (P0) for a
-human, since someone removed them on purpose. `+` and `^` lists keep the
-default, which is post-quantum, and are left alone.
+The fix needs the OpenSSH version the config runs on (`fix --openssh X.Y`,
+from `sshd -V` or `ssh -V`; `OpenSSH_9.6p1` is accepted as written), since a
+plain list with one unknown name stops sshd:
+
+| OpenSSH | Prepended to a plain list |
+|---|---|
+| 9.9+ | `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com` |
+| 8.5 to 9.8 | `sntrup761x25519-sha512@openssh.com` |
+| older | nothing; reported, the fix is an upgrade |
+
+Without `--openssh` the finding is reported and nothing is changed. A `-` list
+that removes the post-quantum names is reported (P0) for a human, since
+someone removed them on purpose. `+` and `^` lists keep the default, which is
+post-quantum, and are left alone.
+
+A value that is not a literal list of algorithm names (a template such as
+`{{ var }}` or `${VAR}`, a Nix `lib.mkOption`, `null`) is skipped. In `.nix`
+files a literal `KexAlgorithms = [ "a" "b" ];` without a post-quantum name is
+reported but not edited: the right names depend on the pinned OpenSSH package.
 
 ## Gate and verify
 
-- `sshd -V` (or the image's package) must be 9.9+. Tested: on OpenSSH 9.7 the
-  fixed config fails `sshd -t`, on 10.2 it passes and a default client
+- Tested: naming `mlkem768x25519-sha256` on OpenSSH 9.7 fails `sshd -t`,
+  which is why the fix needs `--openssh`. On 10.2 the fixed config passes and a default client
   negotiates `mlkem768x25519-sha256` while a curve25519-only client still
   connects.
 - `sshd -t -f /etc/ssh/sshd_config`, keep a session open, reload, then

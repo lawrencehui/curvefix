@@ -3,12 +3,14 @@
 NSA post-quantum advisory flags, starting with the ones you can fix today.
 
 Usage:
-  curvefix.py scan [PATH] [--json | --sarif] [--fail-on P0|P1|P2|none]
-  curvefix.py fix  [PATH] [--write] [--rule RULE_ID ...]
+  curvefix.py scan [PATH] [--json | --sarif] [--fail-on P0|P1|P2|none] [--openssh X.Y]
+  curvefix.py fix  [PATH] [--write] [--rule RULE_ID ...] [--strongest] [--openssh X.Y]
 
 `fix` prints a unified diff by default and changes nothing. With --write it
 edits files in place. Only P0 key-exchange findings are ever auto-fixed, and
 every fix adds the hybrid while keeping every existing group or algorithm.
+SSH KexAlgorithms lists are only changed when --openssh gives the version the
+config runs on, because an unknown algorithm name stops sshd.
 
 Standard library only, Python 3.9+.
 """
@@ -155,6 +157,15 @@ def print_table(findings: List[Finding]) -> None:
     print(f"\n{len(findings)} findings: " + ", ".join(f"{p}={n}" for p, n in counts.items()) + f"; {fixable} auto-fixable.")
 
 
+def openssh_version(value: str):
+    """'9.6', '9.6p1' or 'OpenSSH_9.6p1' -> (9, 6)."""
+    import re
+    m = re.match(r"^(?:OpenSSH_)?(\d+)\.(\d+)", value.strip())
+    if not m:
+        raise argparse.ArgumentTypeError(f"not an OpenSSH version: {value!r} (expected e.g. 9.6 or OpenSSH_9.6p1)")
+    return (int(m.group(1)), int(m.group(2)))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="curvefix", description=__doc__.split("\n\n")[0])
     ap.add_argument("--version", action="version", version=f"curvefix {VERSION}")
@@ -173,10 +184,15 @@ def main(argv=None) -> int:
     fx.add_argument("--strongest", action="store_true",
                     help="order TLS group lists strongest first, one tier per security strength "
                          "(classical clients may take an extra round trip and change group)")
+    for p in (s, fx):
+        p.add_argument("--openssh", type=openssh_version, metavar="X.Y",
+                       help="OpenSSH version the SSH configs run on (sshd -V / ssh -V); "
+                            "without it SSH findings are reported but not fixed")
     args = ap.parse_args(argv)
 
     import curvefix_core
     curvefix_core.FIX_MODE = "strongest" if getattr(args, "strongest", False) else "default"
+    curvefix_core.OPENSSH_VERSION = args.openssh
     rules = load_rules()
     findings = scan(args.path, rules, args.rule)
 

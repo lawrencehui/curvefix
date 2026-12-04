@@ -8,7 +8,7 @@
 
 ## Fix
 
-`ecdhCurve: "P-256:P-384"` becomes `ecdhCurve: "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/P-256:P-384"`,
+`ecdhCurve: "P-256:P-384"` becomes `ecdhCurve: "*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/*P-256:P-384"`,
 or remove the option to return to `'auto'`.
 
 ## Gate
