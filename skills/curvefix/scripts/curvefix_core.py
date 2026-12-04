@@ -144,6 +144,10 @@ def classify_group_list(value: str) -> str:
 #              so classical clients may change group too.
 FIX_MODE = "default"
 
+# (major, minor) of the OpenSSH the config runs on, from 'fix --openssh'.
+# None means unknown: SSH lists are then reported but never changed.
+OPENSSH_VERSION = None
+
 # Security strength in bits used by 'strongest'. Sources:
 #   ML-KEM-1024 category 5, ML-KEM-768 category 3: FIPS 203 section 8
 #     (hybrids are ranked by their ML-KEM category, then by classical part).
@@ -208,9 +212,38 @@ def fix_group_list(value: str, mode: Optional[str] = None) -> str:
                 new.append([t])
     else:
         new = [hybrids] + rest
-    out = render_groups(new)
+    out = render_groups(_mark_key_shares(tokens, new))
     assert_no_group_removed(value, out)
     return out
+
+
+# A client sends key shares for the '*' groups, or, with no '*' anywhere, for
+# the leftmost group only; servers ignore '*' and clients ignore '/'
+# (SSL_CTX_set1_groups_list(3), OpenSSL 3.5+). Marking the hybrid and the
+# group the client used to share makes one list right on both sides, as in
+# OpenSSL's own default ("?*X25519MLKEM768 / ?*X25519:..."): a server prefers
+# the hybrid tier, a client (HAProxy ssl-default-server-curves, a Node
+# tls.connect) offers both shares, so neither a post-quantum nor a classical
+# peer needs an extra round trip. OpenSSL allows at most 4 shares.
+MAX_KEY_SHARES = 4
+
+
+def _star(token: str) -> str:
+    pre = (_PREFIX_RE.match(token) or [""])[0]
+    return token if "*" in pre else pre + "*" + token[len(pre):]
+
+
+def _mark_key_shares(original: List[str], tuples: List[List[str]]) -> List[List[str]]:
+    starred = sum(1 for t in original if "*" in (_PREFIX_RE.match(t) or [""])[0])
+    want = set()
+    if starred == 0:
+        first = next((t for t in original if "-" not in (_PREFIX_RE.match(t) or [""])[0]), None)
+        if first is not None:
+            want.add(_bare(first).lower())
+            starred = 1
+    if starred < MAX_KEY_SHARES:
+        want.add(TLS_HYBRID_DEFAULT.lower())
+    return [[_star(t) if _bare(t).lower() in want else t for t in tup] for tup in tuples]
 
 
 def assert_no_group_removed(before: str, after: str) -> None:

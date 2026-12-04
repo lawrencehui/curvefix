@@ -2,8 +2,9 @@
 # Runs inside alpine (pass the tag in $ALPINE for the log). Starts sshd with a
 # classical KexAlgorithms line, then with the curvefix-fixed one, and records
 # which key exchange a default client and a classical-only client negotiate.
-# On an OpenSSH older than 9.9 the fixed config must FAIL sshd -t: that is the
-# version gate the skill enforces, proven rather than assumed.
+# The fix is told the image's OpenSSH version (--openssh), as the skill tells
+# the agent to do, so the fixed config must PASS sshd -t on every version:
+# 9.9+ gets mlkem768x25519-sha256, 8.5 to 9.8 gets sntrup761 only.
 set -eu
 apk add -q openssh-server openssh-client python3 >/dev/null 2>&1
 V=$(ssh -V 2>&1 | sed 's/,.*//')
@@ -18,7 +19,7 @@ KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-grou
 PasswordAuthentication no
 EOF
 done
-python3 /cf/skills/curvefix/scripts/curvefix.py fix $W/fixed --write >/dev/null
+python3 /cf/skills/curvefix/scripts/curvefix.py fix $W/fixed --write --openssh "$(ssh -V 2>&1)" >/dev/null
 echo "ssh fixed-config $(grep KexAlgorithms $W/fixed/sshd_config)" >&2
 
 kex() { # $1 extra client options

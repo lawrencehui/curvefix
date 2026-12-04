@@ -39,10 +39,21 @@ Default (`curvefix fix`): all three hybrids OpenSSL 3.5 ships in one first
 tier, then the original list exactly as it was:
 
     X25519:prime256v1:secp384r1
-    -> X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:prime256v1:secp384r1
+    -> *X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/*X25519:prime256v1:secp384r1
 
 Clients without post-quantum support negotiate exactly what they did before,
-with no extra round trip. A client that supports only the P-256 hybrid (no
+with no extra round trip.
+
+The `*` marks the key shares a client sends; OpenSSL servers ignore it and
+clients ignore the `/` tiers (`SSL_CTX_set1_groups_list(3)`, OpenSSL 3.5+).
+curvefix marks `X25519MLKEM768` and the group the list shared before (the
+leftmost one when the list had no `*`), unless the list already marks four,
+OpenSSL's maximum. The same line is then right on a client (HAProxy
+`ssl-default-server-curves`, `server ... curves`, a Node `tls.connect`), which
+the scanner cannot always tell from a server. Tested with OpenSSL 4.1 on both
+sides: as a server it negotiates the same groups as the unmarked list; as a
+client it reaches a classical X25519 server in one ClientHello, where the
+unmarked list needed two. A client that supports only the P-256 hybrid (no
 X25519) also gets post-quantum.
 
 Opt-in (`curvefix fix --strongest`): one tier per security strength,

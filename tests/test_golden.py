@@ -95,9 +95,27 @@ class GroupListInvariants(unittest.TestCase):
             out = fix_group_list(s, "default")
             tuples = out.split("/")
             self.assertTrue(all(is_hybrid(t) for t in tuples[0].split(":")), (s, out))
-            rest = [t for t in "/".join(tuples[1:]).replace("/", ":").split(":") if t]
-            want = [t for t in s.replace("/", ":").split(":") if t and not is_hybrid(t)]
+            rest = [t.replace("*", "") for t in "/".join(tuples[1:]).replace("/", ":").split(":") if t]
+            want = [t.replace("*", "") for t in s.replace("/", ":").split(":") if t and not is_hybrid(t)]
             self.assertEqual(rest, want, (s, out))
+
+    def test_key_shares_cover_hybrid_and_the_old_share(self):
+        # Client side: '*' marks the shares sent; with none, only the leftmost group is shared.
+        # The fix must share X25519MLKEM768 and keep sharing what the client shared before.
+        cases = {
+            "X25519:prime256v1": {"x25519mlkem768", "x25519"},
+            "P-256:P-384": {"x25519mlkem768", "p-256"},
+            "*X25519:?P-256": {"x25519mlkem768", "x25519"},
+            "?X25519:P-256": {"x25519mlkem768", "x25519"},
+            "X25519MLKEM768:X25519": {"x25519mlkem768"},
+            "*X25519:*P-256:*P-384:*P-521": {"x25519", "p-256", "p-384", "p-521"},  # OpenSSL caps shares at 4
+        }
+        for mode in ("default", "strongest"):
+            for s, want in cases.items():
+                out = fix_group_list(s, mode)
+                shared = {t.lstrip("*?-").lower() for t in out.replace("/", ":").split(":")
+                          if "*" in t[:2]}
+                self.assertEqual(shared, want, (mode, s, out))
 
     def test_strongest_tiers_never_increase_in_strength(self):
         for s in self.SAMPLES + ["X25519:P-256:P-521:X448:ffdhe2048:ffdhe8192:brainpoolP384r1"]:

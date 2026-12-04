@@ -59,7 +59,7 @@ Terraform or Ansible. If it is running locally, ask the binary.
 | nginx, Apache, HAProxy | linked OpenSSL 3.5+ (`/` tiers and X25519MLKEM768 both arrived in 3.5) | `nginx -V 2>&1 \| grep -i openssl`, `httpd -V`, `haproxy -vv \| grep -i openssl` |
 | Node.js | bundled OpenSSL 3.5+: Node 22.20+, 24.5+, 25, 26 | `node -p process.versions.openssl` |
 | Caddy | 2.10+ | `caddy version` |
-| OpenSSH | 9.9+ for `mlkem768x25519-sha256` (older sshd refuses to start) | `ssh -V`, `sshd -V` |
+| OpenSSH | 9.9+ for `mlkem768x25519-sha256`, 8.5+ for `sntrup761x25519-sha512@openssh.com` (an unknown name stops sshd); pass it as `--openssh` | `ssh -V`, `sshd -V` |
 | Go | toolchain 1.24+ | `go version`, the `toolchain` line, the CI image |
 
 If the gate fails, **do not apply the fix**. The real fix is upgrading the
@@ -76,6 +76,7 @@ python3 <skill-dir>/scripts/curvefix.py fix .            # unified diff, changes
 python3 <skill-dir>/scripts/curvefix.py fix . --write    # apply
 python3 <skill-dir>/scripts/curvefix.py fix . --write --rule tls.nginx.ssl_ecdh_curve   # one rule
 python3 <skill-dir>/scripts/curvefix.py fix . --write --strongest   # strongest first (opt-in)
+python3 <skill-dir>/scripts/curvefix.py fix . --write --openssh 9.6  # SSH lists: required, see below
 ```
 
 What the fixes do (details and sources in `references/`):
@@ -83,7 +84,12 @@ What the fixes do (details and sources in `references/`):
 - **OpenSSL group lists** (nginx `ssl_ecdh_curve`, Apache
   `SSLOpenSSLConfCmd Groups|Curves`, HAProxy `curves`, Node `ecdhCurve`): put
   the three OpenSSL 3.5 hybrids in a tier of their own in front,
-  `X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/<original list>`.
+  `*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/*<original list>`.
+  The `*` marks the key shares a client sends (servers ignore it, clients
+  ignore `/`), so the same list is right when the setting is a client's, such
+  as HAProxy `ssl-default-server-curves` or a Node `tls.connect`: it shares the
+  hybrid and the group it shared before. Without the `*`, a client using the
+  fixed list costs every classical server an extra round trip. Tested.
   Clients without post-quantum support see no change. A flat
   `X25519MLKEM768:X25519:...` list is also rewritten: OpenSSL accepts any key
   share in the current tier without asking for a better one, so a client that
@@ -96,7 +102,13 @@ What the fixes do (details and sources in `references/`):
   X25519 to P-384). Never choose it for the user.
 - **Caddy**: prepend `x25519mlkem768` to `curves` (the only hybrid name Caddy
   2.11.9 accepts; others fail `caddy validate`).
-- **OpenSSH**: prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`.
+- **OpenSSH**: only with `--openssh VERSION` (from `sshd -V` for `sshd_config`,
+  `ssh -V` for `ssh_config`), because one unknown name stops sshd. 9.9+:
+  prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`;
+  8.5 to 9.8: prepend `sntrup761x25519-sha512@openssh.com`; older: report,
+  the fix is an upgrade. Without the flag SSH findings are reported only.
+  Nix files: a literal `KexAlgorithms = [ ... ];` list is reported, never
+  edited; option definitions and expressions are skipped.
 - **Go**: add `godebug tlsmlkem=1` to a `go.mod` whose `go` line is below
   1.24 (otherwise Go 1.24 to 1.26 make every TLS connection classical), and add
   `tls.X25519MLKEM768` to a `CurvePreferences` literal (plus
