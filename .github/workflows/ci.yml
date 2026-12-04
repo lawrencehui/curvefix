@@ -5,14 +5,14 @@ permissions:
 jobs:
   golden:
     runs-on: ubuntu-latest
+    # Official Python images, so the oldest supported version (3.9) does not
+    # depend on what setup-python ships for the current runner OS.
+    container: python:${{ matrix.python }}-slim
     strategy:
       matrix:
         python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
   handshake:
     runs-on: ubuntu-latest
