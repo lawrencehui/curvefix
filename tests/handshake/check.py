@@ -31,7 +31,8 @@ STRONG = {"strongest": "before", "strongflat": "flat"}
 BITS = {"X25519": 128, "prime256v1": 128, "P-256": 128, "secp384r1": 192, "P-384": 192}
 # variant after fix -> variant before fix
 PAIRS = {"fixed": "before", "fixflat": "flat", "classical-fixed": "classical", "flat-fixed": "flat",
-         "curvepref-fixed": "curvepref-before", "oldgomod-fixed": "oldgomod-before", "both-fixed": "both-curveonly"}
+         "curvepref-fixed": "curvepref-before", "oldgomod-fixed": "oldgomod-before", "both-fixed": "both-curveonly",
+         "go126-fixed": "go126-before"}
 
 
 def main(path):
@@ -100,6 +101,21 @@ def main(path):
             checks += 1
             if clients.get("pqfirst") == HYBRID:
                 errors.append("I3 go: CurvePreferences-only fix unexpectedly enabled ML-KEM on old go.mod")
+
+    checks += 1
+    if res.get(("go", "gate125"), {}).get("build") != "rejected":
+        errors.append(f"go: a Go 1.25 toolchain compiled tls.SecP256r1MLKEM768 ({res.get(('go', 'gate125'))}), so the go 1.26 gate is untested")
+    checks += 1
+    if res.get(("go", "gate125-fixed"), {}).get("build") != "ok":
+        errors.append(f"go: a go 1.25 module fixed by curvefix did not build and vet on Go 1.25 ({res.get(('go', 'gate125-fixed'))})")
+    checks += 2
+    if res.get(("go", "go126-fixed"), {}).get("constants") != "all3":
+        errors.append("go: go126-fixed did not get all three hybrid constants")
+    if res.get(("go", "curvepref-fixed"), {}).get("constants") != "x25519only":
+        errors.append("go: curvepref-fixed (go 1.25) got a Go 1.26 constant, which a Go 1.25 toolchain cannot compile")
+    checks += 1
+    if ("go", "go126-fixed") not in res or res[("go", "go126-fixed")].get("vet") == "FAIL":
+        errors.append("go: go126-fixed missing or go vet failed")
 
     checks += 1
     if res.get(("go", "oldboth-bumped"), {}).get("vet") == "FAIL":

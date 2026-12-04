@@ -27,6 +27,14 @@ adding `godebug tlsmlkem=1` gives X25519MLKEM768; fixing only
   "tls.X25519MLKEM768 requires go1.24 or later" (found on adnanh/webhook, which
   declares go 1.21), so curvefix reports the finding and leaves the edit until
   the go line is raised.
+- On a module whose go line is 1.26+, the literal also gains
+  `tls.SecP256r1MLKEM768` and `tls.SecP384r1MLKEM1024`. Those constants arrived
+  in Go 1.26 ([api/go1.26.txt](https://github.com/golang/go/blob/master/api/go1.26.txt)).
+  Tested 4 December 2026: a Go 1.25 toolchain fails with `undefined:
+  tls.SecP256r1MLKEM768`, and a go line of 1.26+ makes older toolchains refuse
+  to build, so the go line is the guarantee. go vet (Go 1.26.11) does not flag
+  these two on older go lines, unlike `tls.X25519MLKEM768`. Since Go 1.24 the
+  order inside `CurvePreferences` is ignored, so `--strongest` does not apply.
 - `go.mod` with a go line below 1.24 gains `godebug tlsmlkem=1`. Bumping the go
   line also works but changes every other GODEBUG default, so it is a bigger
   change to review.

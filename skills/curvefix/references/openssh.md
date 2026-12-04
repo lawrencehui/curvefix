@@ -9,6 +9,13 @@
 - On the server the order does not matter (the client chooses); in
   `ssh_config` it is the client's preference, so prepending matters.
 - OpenSSH 10.1+ clients warn when a connection is not post-quantum.
+- A third hybrid, `mlkem768nistp256-sha256` (ML-KEM-768 with NIST P-256),
+  first appears in 10.5 (`kex.h` at tag V_10_5_P1; absent at V_10_4_P1) and is
+  not in OpenSSH's own default list (`myproposal.h`, `KEX_SERVER_KEX`, checked
+  4 December 2026 at V_10_6_P2). curvefix does not add it: it is not
+  OpenSSH's default, and naming it makes any sshd from 9.9 to 10.4 refuse to
+  start. All three SSH hybrids use ML-KEM-768 (or sntrup761), so there is no
+  stronger tier to order by and `--strongest` does not change SSH lists.
 
 ## Fix
 

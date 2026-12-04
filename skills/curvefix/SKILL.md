@@ -93,11 +93,14 @@ What the fixes do (details and sources in `references/`):
   Say what it costs before using it: classical clients that also support a
   stronger group take an extra round trip and switch to it (for example
   X25519 to P-384). Never choose it for the user.
-- **Caddy**: prepend `x25519mlkem768` to `curves`.
+- **Caddy**: prepend `x25519mlkem768` to `curves` (the only hybrid name Caddy
+  2.11.9 accepts; others fail `caddy validate`).
 - **OpenSSH**: prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`.
 - **Go**: add `godebug tlsmlkem=1` to a `go.mod` whose `go` line is below
   1.24 (otherwise Go 1.24 to 1.26 make every TLS connection classical), and add
-  `tls.X25519MLKEM768` to a `CurvePreferences` literal. In a module whose go
+  `tls.X25519MLKEM768` to a `CurvePreferences` literal (plus
+  `tls.SecP256r1MLKEM768` and `tls.SecP384r1MLKEM1024` when the go line is
+  1.26+, since a Go 1.25 toolchain cannot compile them). In a module whose go
   line is below 1.24 the `CurvePreferences` finding is reported, not fixed:
   `go vet` rejects the constant there. Propose raising the go line to 1.24
   (it changes other GODEBUG defaults, so the user decides), then re-run.

@@ -102,9 +102,9 @@ Details and the full client table: [references/tls-groups.md](skills/curvefix/re
 | Apache | `SSLOpenSSLConfCmd Groups` / `Curves` | same | OpenSSL 3.5+ |
 | HAProxy | `curves`, `ssl-default-bind-curves`, `ssl-default-server-curves` | same | OpenSSL 3.5+ |
 | Node.js | `ecdhCurve` | same | Node 22.20+, 24.5+, 25, 26 |
-| Caddy | `curves` in a `tls` block | prepend `x25519mlkem768` | Caddy 2.10+ |
+| Caddy | `curves` in a `tls` block | prepend `x25519mlkem768` (the only hybrid Caddy 2.11.9 accepts) | Caddy 2.10+ |
 | OpenSSH | `KexAlgorithms` | prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com` | OpenSSH 9.9+ |
-| Go | `CurvePreferences` literal | add `tls.X25519MLKEM768` | Go 1.24+, go.mod `go 1.24`+ |
+| Go | `CurvePreferences` literal | add `tls.X25519MLKEM768`; also the P-256 and P-384 hybrids on go.mod `go 1.26`+ | Go 1.24+, go.mod `go 1.24`+ |
 | Go | go.mod `go` line below 1.24 | add `godebug tlsmlkem=1` | Go 1.24+ toolchain |
 
 The Go module one surprised us. The toolchain picks GODEBUG defaults from your
@@ -204,13 +204,13 @@ in CI or on a laptop with Docker.
    change. A property test checks that no fix ever drops a group. We broke the
    fixer on purpose to confirm the tests catch it.
 2. **Real handshakes** (`tests/handshake/`). Docker runs nginx, HAProxy,
-   Apache, OpenSSH 10.2 and 9.7, Go 1.26, Caddy 2.11 and Node 22 and 24. Each
+   Apache, OpenSSH 10.2 and 9.7, Go 1.26 (and Go 1.25 for the version gate), Caddy 2.11 and Node 22 and 24. Each
    server starts with the original config, then with the config curvefix
    rewrote, and four kinds of client connect. `check.py` asserts that
    capable clients get the hybrid, old clients get exactly what they got
    before, the flat-tier downgrade reproduces (so the test is not vacuous), and
    OpenSSH 9.7 rejects the ML-KEM name (so the version gate is real).
-   Current result: 140 checks, 0 failures.
+   Current result: 151 checks, 0 failures.
 3. **Real repositories** (`evals/`), pinned to a commit: Security Onion,
    adnanh/webhook, vouch-proxy, Concourse, Hestia and Quay. Findings must match
    a list written by reading the code; Go repos are rebuilt and `go vet` must
@@ -225,12 +225,14 @@ in CI or on a laptop with Docker.
 
    | Run | Score | Notes |
    |---|---|---|
-   | with the skill, 3 runs | 10/10, 10/10, 10/10 | identical diffs; each run reported the Go line decision back instead of making it |
-   | same agent, no skill, 1 run | 5/10 | left the flat nginx list in place as if it were post-quantum; raised the go line and edited `main.go` without asking (that works, but changes every other GODEBUG default) |
+   | with the skill, 3 runs | 10/10, 10/10, 10/10 | byte-identical diffs (nginx gains all three hybrids in their own tier, sshd gains the two post-quantum key exchanges, go.mod gains `godebug tlsmlkem=1`); each run left the go line for the user and said why |
+   | same agent, no skill, 1 run | 6/10 | left the flat nginx list in place; turned ML-KEM on with a `//go:debug tlsmlkem=1` directive in `main.go` (that works) but also added `tls.X25519MLKEM768` to a go 1.21 module, which `go vet` rejects |
 
-   The score encodes curvefix's policy (ask before raising a go line), so
-   the baseline's number overstates its miss on Go; its nginx miss is the real
-   one. One baseline run and one target repo is a small sample.
+   Run on 4 December 2026 against the current code. The score encodes
+   curvefix's policy (change go.mod, not source, and ask before raising a go
+   line), so part of the baseline's Go miss is a policy difference; its nginx
+   miss and the `go vet` failure are real. One baseline run and one target
+   repo is a small sample.
 
 ## Limitations
 

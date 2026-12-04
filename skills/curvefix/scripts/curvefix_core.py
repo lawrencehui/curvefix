@@ -183,11 +183,12 @@ def _missing_hybrids(tokens: List[str]) -> List[str]:
 def fix_group_list(value: str, mode: Optional[str] = None) -> str:
     """Put post-quantum hybrids in front, in a tuple of their own (see
     FIX_MODE for the two orderings). Never removes a group: every name in the
-    input appears in the output, and a list that already has a hybrid alone in
-    its first tuple is left as it is."""
+    input appears in the output. A list that already has a hybrid alone in its
+    first tuple is left as it is, except in 'strongest' mode, which re-orders
+    it (and adds any missing hybrid) when asked."""
     mode = mode or FIX_MODE
     kind = classify_group_list(value)
-    if kind in ("ok", "default", "removed"):
+    if kind in ("default", "removed") or (kind == "ok" and mode != "strongest"):
         return value
     tuples = parse_groups(value.strip())
     tokens = [t for tup in tuples for t in tup]

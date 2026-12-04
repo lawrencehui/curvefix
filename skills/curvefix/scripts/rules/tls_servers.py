@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+import curvefix_core
 from curvefix_core import (
     Finding, Rule, classify_group_list, fix_group_list, is_doc, line_of,
 )
@@ -26,6 +27,17 @@ OPENSSL_REQ = "TLS library must be OpenSSL 3.5+: the '/' tiers and the X25519MLK
 
 def _finding(rule_id, stack, path, text, vstart, vend, value, ref, verify, requires=OPENSSL_REQ, quote=""):
     kind = classify_group_list(value)
+    if kind == "ok" and curvefix_core.FIX_MODE == "strongest" and not TEMPLATE_RE.search(value) \
+            and not is_doc(path) and fix_group_list(value) != value:
+        # Already post-quantum; reported only under 'fix --strongest', which
+        # the user asked for, so it can be re-ordered strongest first.
+        return Finding(
+            rule_id=rule_id, priority="P2", stack=stack, path=path,
+            line=line_of(text, vstart), match=text[vstart:vend],
+            message="Already post-quantum; --strongest re-orders it one tier per security strength.",
+            fixable=True, span=(vstart, vend), replacement=quote + fix_group_list(value) + quote,
+            requires=requires, verify=verify, reference=ref,
+        )
     if kind in ("ok", "default"):
         return None
     templated = bool(TEMPLATE_RE.search(value))

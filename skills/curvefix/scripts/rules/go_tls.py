@@ -11,7 +11,7 @@ from curvefix_core import Finding, Rule, line_of, nearest_go_version
 
 CURVE_RE = re.compile(r"CurvePreferences\s*(?::|=)\s*\[\]\s*(\w+)\.CurveID\s*\{([^}]*)\}", re.S)
 HYBRIDS = ("X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024")
-REQ = "Go 1.24+ toolchain and a go.mod 'go' line of 1.24+ (older go lines default GODEBUG tlsmlkem=0)."
+REQ = "Go 1.24+ toolchain and a go.mod 'go' line of 1.24+ (older go lines default GODEBUG tlsmlkem=0); the P-256 and P-384 hybrids are added only on a go line of 1.26+."
 VERIFY = "go build ./... && go test ./..., then the openssl s_client check against the running server"
 
 
@@ -22,15 +22,22 @@ def scan(path, text):
             continue
         if not body.strip():
             continue  # empty literal behaves like nil in Go: default list
-        # Insert the hybrid as the first element, keeping the original layout.
+        gv = nearest_go_version(path)
+        # SecP256r1MLKEM768 and SecP384r1MLKEM1024 arrived in Go 1.26
+        # (api/go1.26.txt): a Go 1.25 toolchain fails with "undefined:
+        # tls.SecP256r1MLKEM768", while a go line of 1.26+ makes older
+        # toolchains refuse to build the module. So they are added only where
+        # go.mod says 1.26+. With no go.mod found, only X25519MLKEM768 (Go
+        # 1.24) is added. (go vet does not flag these two on older go lines;
+        # tested with Go 1.26.11, so vet is not the guard here.)
+        names = HYBRIDS if gv is not None and gv >= (1, 26) else HYBRIDS[:1]
+        # Insert the hybrids as the first elements, keeping the original layout.
         lead = re.match(r"\s*", body).group(0)
-        insert = f"{pkg}.X25519MLKEM768,"
         if "\n" in lead:
             indent = lead.split("\n")[-1]
-            new_body = lead + insert + "\n" + indent + body[len(lead):]
+            new_body = lead + ("\n" + indent).join(f"{pkg}.{n}," for n in names) + "\n" + indent + body[len(lead):]
         else:
-            new_body = lead + insert + " " + body[len(lead):]
-        gv = nearest_go_version(path)
+            new_body = lead + " ".join(f"{pkg}.{n}," for n in names) + " " + body[len(lead):]
         old_mod = gv is not None and gv < (1, 24)
         msg = "CurvePreferences pins classical curves only, which turns off Go's default X25519MLKEM768."
         if old_mod:

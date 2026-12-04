@@ -73,3 +73,18 @@ cp -R $W/d-before $W/d-fixed; fix $W/d-fixed; run oldboth-fixonce $W/d-fixed
 sed -i 's/^go 1.22$/go 1.24/' $W/d-fixed/go.mod; fix $W/d-fixed
 (cd $W/d-fixed && go vet . ) && echo "go oldboth-bumped vet ok" >&2 || echo "go oldboth-bumped vet FAIL"
 run both-fixed $W/d-fixed
+
+# E: go 1.26 module, classical CurvePreferences. curvefix adds all three
+#    hybrids (SecP256r1MLKEM768 and SecP384r1MLKEM1024 are Go 1.26 constants).
+mkmod $W/e-before 1.26.0 "$CP"; run go126-before $W/e-before
+echo "go go126-before p256hybrid $(cd $W/e-before && ./srv >/dev/null 2>&1 & p=$!; sleep 1; client '*SecP256r1MLKEM768:P-256'; kill $p)"
+cp -R $W/e-before $W/e-fixed; fix $W/e-fixed
+(cd $W/e-fixed && go vet . ) && echo "go go126-fixed vet ok" >&2 || echo "go go126-fixed vet FAIL"
+grep -q 'tls.SecP384r1MLKEM1024' $W/e-fixed/main.go && echo "go go126-fixed constants all3" || echo "go go126-fixed constants MISSING"
+run go126-fixed $W/e-fixed
+echo "go go126-fixed p256hybrid $(cd $W/e-fixed && ./srv >/dev/null 2>&1 & p=$!; sleep 1; client '*SecP256r1MLKEM768:P-256'; kill $p)"
+
+# F: on a go 1.25 module curvefix adds only X25519MLKEM768 (go_gate.sh proves
+#    a Go 1.25 toolchain cannot compile the other two).
+grep -q 'SecP256r1MLKEM768' $W/a-fixed/main.go && echo "go curvepref-fixed constants WRONG" || echo "go curvepref-fixed constants x25519only"
+
