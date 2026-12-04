@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs inside alpine:3.23 (OpenSSL 3.5). For nginx, HAProxy and Apache:
-# start the server with each config variant, connect with four clients,
+# start the server with each config variant, connect with seven clients,
 # print "stack variant client negotiated_group".
 #
 # Variants:
@@ -13,6 +13,9 @@
 #   x25519first  supports the hybrid but predicts only an X25519 share
 #   classical    X25519 only, no hybrid support (old client)
 #   p256only     P-256 only (old client)
+#   p384capable  classical, sends an X25519 share, also supports P-384
+#   gohybrids    offers all three hybrids, shares X25519MLKEM768 and X25519 (like Go 1.26)
+#   p256hybrid   supports only the P-256 hybrid and P-256 (a client without X25519)
 set -eu
 apk add -q nginx haproxy apache2 apache2-ssl openssl python3 >/dev/null 2>&1
 
@@ -37,16 +40,23 @@ probe() { # $1 stack $2 variant $3 port
   echo "$1 $2 x25519first $(client $3 '*X25519:X25519MLKEM768')"
   echo "$1 $2 classical $(client $3 'X25519')"
   echo "$1 $2 p256only $(client $3 'P-256')"
+  echo "$1 $2 p384capable $(client $3 '*X25519:P-256:P-384')"
+  echo "$1 $2 gohybrids $(client $3 '*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:*X25519')"
+  echo "$1 $2 p256hybrid $(client $3 '*SecP256r1MLKEM768:P-256')"
 }
 
-fixit() { # $1 dir: run the real engine on it
-  python3 /cf/skills/curvefix/scripts/curvefix.py fix "$1" --write >/dev/null
+fixit() { # $1 dir, $2 optional extra flag: run the real engine on it
+  python3 /cf/skills/curvefix/scripts/curvefix.py fix "$1" --write ${2:-} >/dev/null
+}
+variant() { # $1 before|flat $2 raw|fixed|strong -> result name
+  case "$2" in raw) echo $1;; fixed) [ $1 = before ] && echo fixed || echo fixflat;;
+    strong) [ $1 = before ] && echo strongest || echo strongflat;; esac
 }
 
 # ---- nginx --------------------------------------------------------------
 for v in before flat; do
   [ $v = before ] && L=$BEFORE || L=$FLAT
-  for stage in raw fixed; do
+  for stage in raw fixed strong; do
     d=$W/nginx-$v-$stage; mkdir -p $d
     cat > $d/nginx.conf <<EOF
 pid $d/nginx.pid; error_log $d/err.log; daemon on;
@@ -58,7 +68,8 @@ http { access_log off; server {
 } }
 EOF
     [ $stage = fixed ] && fixit $d
-    name=$v; [ $stage = fixed ] && { [ $v = before ] && name=fixed || name=fixflat; }
+    [ $stage = strong ] && fixit $d --strongest
+    name=$(variant $v $stage)
     nginx -t -c $d/nginx.conf >/dev/null 2>&1 || { echo "nginx $name config FAIL"; continue; }
     echo "nginx $name config $(grep ssl_ecdh_curve $d/nginx.conf | tr -s ' ')" >&2
     nginx -c $d/nginx.conf; sleep 0.5
@@ -70,7 +81,7 @@ done
 # ---- HAProxy ------------------------------------------------------------
 for v in before flat; do
   [ $v = before ] && L=$BEFORE || L=$FLAT
-  for stage in raw fixed; do
+  for stage in raw fixed strong; do
     d=$W/haproxy-$v-$stage; mkdir -p $d
     cat > $d/haproxy.cfg <<EOF
 global
@@ -85,7 +96,8 @@ frontend f
     http-request return status 200
 EOF
     [ $stage = fixed ] && fixit $d
-    name=$v; [ $stage = fixed ] && { [ $v = before ] && name=fixed || name=fixflat; }
+    [ $stage = strong ] && fixit $d --strongest
+    name=$(variant $v $stage)
     haproxy -c -f $d/haproxy.cfg >/dev/null 2>&1 || { echo "haproxy $name config FAIL"; continue; }
     haproxy -D -p $d/pid -f $d/haproxy.cfg; sleep 0.5
     probe haproxy $name 9444
@@ -96,7 +108,7 @@ done
 # ---- Apache httpd -------------------------------------------------------
 for v in before flat; do
   [ $v = before ] && L=$BEFORE || L=$FLAT
-  for stage in raw fixed; do
+  for stage in raw fixed strong; do
     d=$W/apache-$v-$stage; mkdir -p $d/logs
     cat > $d/httpd.conf <<EOF
 ServerRoot /usr
@@ -121,7 +133,8 @@ SSLSessionCache none
 </VirtualHost>
 EOF
     [ $stage = fixed ] && fixit $d
-    name=$v; [ $stage = fixed ] && { [ $v = before ] && name=fixed || name=fixflat; }
+    [ $stage = strong ] && fixit $d --strongest
+    name=$(variant $v $stage)
     httpd -f $d/httpd.conf -k start 2>$d/start.err || { echo "apache $name config FAIL $(head -c 200 $d/start.err)"; continue; }
     sleep 1
     probe apache $name 9445

@@ -56,6 +56,8 @@ EOF
       name=$v; [ $stage = fixed ] && name=$v-fixed
       node $d/server.js & pid=$!; sleep 1
       probe node $name 9448
+      echo "node $name gohybrids $(client 9448 '*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:*X25519')"
+      echo "node $name p256hybrid $(client 9448 '*SecP256r1MLKEM768:P-256')"
       kill $pid; wait $pid 2>/dev/null || true
     done
   done

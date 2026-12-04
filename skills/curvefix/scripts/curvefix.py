@@ -170,8 +170,13 @@ def main(argv=None) -> int:
     fx.add_argument("path", nargs="?", default=".")
     fx.add_argument("--write", action="store_true", help="edit files in place")
     fx.add_argument("--rule", action="append", default=[])
+    fx.add_argument("--strongest", action="store_true",
+                    help="order TLS group lists strongest first, one tier per security strength "
+                         "(classical clients may take an extra round trip and change group)")
     args = ap.parse_args(argv)
 
+    import curvefix_core
+    curvefix_core.FIX_MODE = "strongest" if getattr(args, "strongest", False) else "default"
     rules = load_rules()
     findings = scan(args.path, rules, args.rule)
 

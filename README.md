@@ -54,8 +54,11 @@ so the real-world reach of this case is unmeasured. curvefix writes the
 tiered form, which makes the server ask that client for the hybrid:
 
 ```nginx
-ssl_ecdh_curve X25519MLKEM768/X25519:prime256v1:secp384r1;   # hybrid tier first
+ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:prime256v1:secp384r1;
 ```
+
+The first tier holds the three hybrids OpenSSL 3.5 ships; everything after the
+`/` is your original list, untouched.
 
 Measured, not assumed (nginx, HAProxy and Apache on OpenSSL 3.5.10):
 
@@ -65,6 +68,23 @@ Measured, not assumed (nginx, HAProxy and Apache on OpenSSL 3.5.10):
 | supports hybrid, sends only an X25519 share | **X25519** | **X25519MLKEM768** |
 | X25519 only (no post-quantum) | X25519 | X25519 |
 | P-256 only | P-256 | P-256 |
+
+### Strongest first, if you want it
+
+`curvefix fix --strongest` orders the list one tier per security strength
+instead, for example
+`SecP384r1MLKEM1024/X25519MLKEM768:SecP256r1MLKEM768/secp384r1/X25519:prime256v1`
+(strengths from FIPS 203, NIST SP 800-57 Part 1 Rev 5 Table 2 and RFC 7748).
+It is not the default because it changes things for clients that cannot do
+post-quantum. Measured on the same three servers:
+
+| Client | Default fix | `--strongest` |
+|---|---|---|
+| offers all three hybrids (like Go 1.26) | X25519MLKEM768 | SecP384r1MLKEM1024, after one extra round trip |
+| classical, sends an X25519 share, also supports P-384 | X25519 (unchanged) | secp384r1, after one extra round trip |
+| supports only the P-256 hybrid and P-256 | SecP256r1MLKEM768 | SecP256r1MLKEM768 |
+
+Details and the full client table: [references/tls-groups.md](skills/curvefix/references/tls-groups.md).
 
 ## What it does
 
@@ -78,7 +98,7 @@ Measured, not assumed (nginx, HAProxy and Apache on OpenSSL 3.5.10):
 
 | Stack | Finds | Fix | Needs |
 |---|---|---|---|
-| nginx | `ssl_ecdh_curve` without the hybrid, or with it in a flat tier | `X25519MLKEM768/<original list>` | OpenSSL 3.5+ |
+| nginx | `ssl_ecdh_curve` without the hybrid, or with it in a flat tier | `X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/<original list>` | OpenSSL 3.5+ |
 | Apache | `SSLOpenSSLConfCmd Groups` / `Curves` | same | OpenSSL 3.5+ |
 | HAProxy | `curves`, `ssl-default-bind-curves`, `ssl-default-server-curves` | same | OpenSSL 3.5+ |
 | Node.js | `ecdhCurve` | same | Node 22.20+, 24.5+, 25, 26 |
@@ -154,6 +174,7 @@ python3 skills/curvefix/scripts/curvefix.py scan .                 # report
 python3 skills/curvefix/scripts/curvefix.py scan . --sarif > pq.sarif
 python3 skills/curvefix/scripts/curvefix.py fix .                  # show the diff
 python3 skills/curvefix/scripts/curvefix.py fix . --write          # apply
+python3 skills/curvefix/scripts/curvefix.py fix . --write --strongest   # strongest first (opt-in)
 ```
 
 `scan` exits 1 when it finds a P0 (`--fail-on P1`, `P2` or `none` to change
@@ -189,7 +210,7 @@ in CI or on a laptop with Docker.
    capable clients get the hybrid, old clients get exactly what they got
    before, the flat-tier downgrade reproduces (so the test is not vacuous), and
    OpenSSH 9.7 rejects the ML-KEM name (so the version gate is real).
-   Current result: 60 checks, 0 failures.
+   Current result: 140 checks, 0 failures.
 3. **Real repositories** (`evals/`), pinned to a commit: Security Onion,
    adnanh/webhook, vouch-proxy, Concourse, Hestia and Quay. Findings must match
    a list written by reading the code; Go repos are rebuilt and `go vet` must

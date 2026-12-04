@@ -133,19 +133,80 @@ def classify_group_list(value: str) -> str:
     return "flat"
 
 
-def fix_group_list(value: str) -> str:
-    """Give the hybrid group(s) a tuple of their own, in front. Never removes
-    a group: every name in the input appears in the output."""
+# How fix_group_list orders a list it rewrites. The engine sets this from the
+# command line ('fix --strongest').
+#   default    all three hybrids in one first tuple, then the original list
+#              unchanged. Clients that cannot do post-quantum negotiate exactly
+#              what they did before, with no extra round trip.
+#   strongest  one tuple per security strength, strongest first. A client
+#              that supports a stronger group than the one it predicted gets a
+#              HelloRetryRequest (one extra round trip) and the stronger group,
+#              so classical clients may change group too.
+FIX_MODE = "default"
+
+# Security strength in bits used by 'strongest'. Sources:
+#   ML-KEM-1024 category 5, ML-KEM-768 category 3: FIPS 203 section 8
+#     (hybrids are ranked by their ML-KEM category, then by classical part).
+#   NIST curves and brainpool by field size, finite-field groups by modulus:
+#     SP 800-57 Part 1 Rev 5, Table 2 (ECC f=256-383: 128, 384-511: 192,
+#     512+: 256; FFC L=2048: 112, 3072: 128, 7680: 192, 15360: 256; a size
+#     between two rows takes the lower row).
+#   X25519 ~128 and X448 ~224: RFC 7748 section 1.
+# A group not listed here keeps its original order in a final tuple.
+_HYBRID_RANK = {"secp384r1mlkem1024": (5, 192), "x25519mlkem768": (3, 128), "secp256r1mlkem768": (3, 128)}
+_CLASSICAL_BITS = {
+    "secp521r1": 256, "p-521": 256, "brainpoolp512r1": 256, "brainpoolp512r1tls13": 256,
+    "x448": 224,
+    "secp384r1": 192, "p-384": 192, "brainpoolp384r1": 192, "brainpoolp384r1tls13": 192,
+    "x25519": 128, "prime256v1": 128, "secp256r1": 128, "p-256": 128,
+    "brainpoolp256r1": 128, "brainpoolp256r1tls13": 128,
+    "ffdhe8192": 192, "ffdhe6144": 128, "ffdhe4096": 128, "ffdhe3072": 128, "ffdhe2048": 112,
+}
+
+
+def _strength_key(token: str):
+    b = _bare(token).lower()
+    if b in _HYBRID_RANK:
+        return (2,) + _HYBRID_RANK[b]
+    if is_hybrid(token):
+        return (1, 0, 0)          # hybrid we have no rank for: after ranked hybrids
+    if b in _CLASSICAL_BITS:
+        return (0, _CLASSICAL_BITS[b], 0)
+    return (-1, 0, 0)             # unknown: last
+
+
+def _missing_hybrids(tokens: List[str]) -> List[str]:
+    have = {_bare(t).lower() for t in tokens}
+    return [h for h in TLS_HYBRID_GROUPS if h.lower() not in have]
+
+
+def fix_group_list(value: str, mode: Optional[str] = None) -> str:
+    """Put post-quantum hybrids in front, in a tuple of their own (see
+    FIX_MODE for the two orderings). Never removes a group: every name in the
+    input appears in the output, and a list that already has a hybrid alone in
+    its first tuple is left as it is."""
+    mode = mode or FIX_MODE
     kind = classify_group_list(value)
     if kind in ("ok", "default", "removed"):
         return value
     tuples = parse_groups(value.strip())
-    if kind == "classical":
-        new = [[TLS_HYBRID_DEFAULT]] + tuples
-    else:  # flat: pull existing hybrids out into a first tuple
-        hybrids = [t for tup in tuples for t in tup if is_hybrid(t)]
-        rest = [[t for t in tup if not is_hybrid(t)] for tup in tuples]
-        new = [hybrids] + [t for t in rest if t]
+    tokens = [t for tup in tuples for t in tup]
+    hybrids = [t for t in tokens if is_hybrid(t)] + _missing_hybrids(tokens)
+    rest = [[t for t in tup if not is_hybrid(t)] for tup in tuples]
+    rest = [t for t in rest if t]
+    # A '-' entry removes a group "specified up to that point", so moving
+    # entries around could change what it removes: keep the original order.
+    removes = any("-" in (_PREFIX_RE.match(t.strip()) or [""])[0] for t in tokens)
+    if mode == "strongest" and not removes:
+        ordered = hybrids + [t for tup in rest for t in tup]
+        new: List[List[str]] = []
+        for t in sorted(ordered, key=_strength_key, reverse=True):  # stable: ties keep input order
+            if new and _strength_key(new[-1][-1]) == _strength_key(t):
+                new[-1].append(t)
+            else:
+                new.append([t])
+    else:
+        new = [hybrids] + rest
     out = render_groups(new)
     assert_no_group_removed(value, out)
     return out

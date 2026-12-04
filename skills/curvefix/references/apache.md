@@ -10,7 +10,7 @@
 ## Fix
 
 `SSLOpenSSLConfCmd Groups X25519:prime256v1` becomes
-`SSLOpenSSLConfCmd Groups X25519MLKEM768/X25519:prime256v1`.
+`SSLOpenSSLConfCmd Groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:prime256v1`.
 
 ## Gotchas
 

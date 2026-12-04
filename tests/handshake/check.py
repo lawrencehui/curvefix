@@ -11,13 +11,24 @@ Invariants:
       the test environment no longer exercises the bug and proves nothing.
   I4  On OpenSSH older than 9.9 the fixed sshd config is rejected by sshd -t
       (the version gate is real), and on 10.x it is accepted.
+  I5  'fix --strongest' (variants strongest, strongflat): no client fails, every
+      hybrid-capable client gets a hybrid, the client offering all three gets
+      SecP384r1MLKEM1024, and no classical client gets a weaker group than
+      before. The P-384-capable client must move to secp384r1, or the mode
+      did nothing and the test proves nothing.
+  I6  The default fix adds the P-256 hybrid too: a client that supports only
+      SecP256r1MLKEM768 and P-256 gets SecP256r1MLKEM768.
 """
 import sys
 from collections import defaultdict
 
 HYBRID = "X25519MLKEM768"
 SSH_PQ = "mlkem768x25519-sha256"
-PQ_CLIENTS = {"pqfirst", "x25519first", "default-client"}
+PQ_CLIENTS = {"pqfirst", "x25519first", "default-client", "gohybrids", "p256hybrid"}
+TLS_HYBRIDS = {"X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"}
+STRONG = {"strongest": "before", "strongflat": "flat"}
+# Security strength in bits (SP 800-57 Part 1 Rev 5 Table 2; RFC 7748 for X25519).
+BITS = {"X25519": 128, "prime256v1": 128, "P-256": 128, "secp384r1": 192, "P-384": 192}
 # variant after fix -> variant before fix
 PAIRS = {"fixed": "before", "fixflat": "flat", "classical-fixed": "classical", "flat-fixed": "flat",
          "curvepref-fixed": "curvepref-before", "oldgomod-fixed": "oldgomod-before", "both-fixed": "both-curveonly"}
@@ -40,13 +51,45 @@ def main(path):
         for client, got in clients.items():
             checks += 1
             if client in PQ_CLIENTS:
-                want = SSH_PQ if stack.startswith("ssh") else HYBRID
-                if got != want:
-                    errors.append(f"I1 {stack} {variant} {client}: got {got}, want {want}")
+                if stack.startswith("ssh"):
+                    ok = got == SSH_PQ
+                elif client == "p256hybrid":
+                    ok = got == "SecP256r1MLKEM768"          # I6
+                elif client == "gohybrids":
+                    ok = got in TLS_HYBRIDS
+                else:
+                    ok = got == HYBRID
+                if not ok:
+                    errors.append(f"I1 {stack} {variant} {client}: got {got}")
             elif client in before and got != before[client]:
                 errors.append(f"I2 {stack} {variant} {client}: got {got}, before fix {before[client]}")
             elif got == "FAIL":
                 errors.append(f"I2 {stack} {variant} {client}: handshake failed")
+
+    for (stack, variant), clients in res.items():
+        if variant not in STRONG:
+            continue
+        before = res.get((stack, STRONG[variant]), {})
+        for client, got in clients.items():
+            checks += 1
+            if got == "FAIL":
+                errors.append(f"I5 {stack} {variant} {client}: handshake failed")
+            elif client in PQ_CLIENTS:
+                want = "SecP384r1MLKEM1024" if client == "gohybrids" else (
+                    "SecP256r1MLKEM768" if client == "p256hybrid" else HYBRID)
+                if got != want:
+                    errors.append(f"I5 {stack} {variant} {client}: got {got}, want {want}")
+            elif client in before and BITS.get(got, 0) < BITS.get(before[client], 0):
+                errors.append(f"I5 {stack} {variant} {client}: got {got}, weaker than {before[client]} before")
+        checks += 1
+        if clients.get("p384capable") != "secp384r1":
+            errors.append(f"I5 {stack} {variant}: p384capable got {clients.get('p384capable')}, strongest ordering had no effect")
+
+    for stack in ("nginx", "haproxy", "apache"):
+        for v in STRONG:
+            checks += 1
+            if (stack, v) not in res:
+                errors.append(f"I5 {stack} {v}: missing (did the --strongest config fail to load?)")
 
     for (stack, variant), clients in res.items():
         if variant == "flat" and "x25519first" in clients:

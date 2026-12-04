@@ -21,7 +21,7 @@ MESSAGES = {
     "removed": "Group list explicitly removes the post-quantum hybrid.",
 }
 
-OPENSSL_REQ = "TLS library must be OpenSSL 3.5+ (or BoringSSL/AWS-LC with X25519MLKEM768); '/' tiers need OpenSSL 3.5+."
+OPENSSL_REQ = "TLS library must be OpenSSL 3.5+: the '/' tiers and the X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 names all arrived in 3.5."
 
 
 def _finding(rule_id, stack, path, text, vstart, vend, value, ref, verify, requires=OPENSSL_REQ, quote=""):

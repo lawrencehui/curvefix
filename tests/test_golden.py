@@ -20,7 +20,7 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 sys.path.insert(0, os.path.dirname(CLI))
 
 from curvefix_core import (  # noqa: E402
-    assert_no_group_removed, classify_group_list, fix_group_list, group_names,
+    _strength_key, assert_no_group_removed, classify_group_list, fix_group_list, group_names, is_hybrid,
 )
 
 
@@ -55,11 +55,15 @@ def make_case(case):
                 want = sorted(l.strip() for l in fh if l.strip())
             self.assertEqual(got, want, f"findings differ for {case}")
 
-            res = run("fix", work, "--write")
+            extra = []
+            if os.path.exists(os.path.join(base, "args.txt")):
+                with open(os.path.join(base, "args.txt")) as fh:
+                    extra = fh.read().split()
+            res = run("fix", work, "--write", *extra)
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertEqual(tree(work), tree(os.path.join(base, "after")), f"fixed tree differs for {case}")
 
-            res = run("fix", work)
+            res = run("fix", work, *extra)
             self.assertEqual(res.stdout, "", f"second fix run is not a no-op for {case}:\n{res.stdout}")
     return test
 
@@ -76,12 +80,36 @@ class GroupListInvariants(unittest.TestCase):
         "*X25519:?P-256", "X25519:SecP256r1MLKEM768", "x25519mlkem768:x25519",
     ]
 
-    def test_never_removes_a_group_and_puts_hybrid_alone_first(self):
+    def test_never_removes_a_group_and_puts_hybrids_alone_first(self):
+        for mode in ("default", "strongest"):
+            for s in self.SAMPLES:
+                out = fix_group_list(s, mode)
+                self.assertTrue(set(group_names(s)) <= set(group_names(out)), (mode, s, out))
+                self.assertEqual(classify_group_list(out), "ok", (mode, s, out))
+                self.assertEqual(fix_group_list(out, mode), out, f"not idempotent ({mode}): {s}")
+                for h in ("x25519mlkem768", "secp256r1mlkem768", "secp384r1mlkem1024"):
+                    self.assertIn(h, group_names(out), (mode, s, out))
+
+    def test_default_keeps_original_list_after_the_hybrid_tuple(self):
         for s in self.SAMPLES:
-            out = fix_group_list(s)
-            self.assertTrue(set(group_names(s)) <= set(group_names(out)), (s, out))
-            self.assertEqual(classify_group_list(out), "ok", (s, out))
-            self.assertEqual(fix_group_list(out), out, f"not idempotent: {s}")
+            out = fix_group_list(s, "default")
+            tuples = out.split("/")
+            self.assertTrue(all(is_hybrid(t) for t in tuples[0].split(":")), (s, out))
+            rest = [t for t in "/".join(tuples[1:]).replace("/", ":").split(":") if t]
+            want = [t for t in s.replace("/", ":").split(":") if t and not is_hybrid(t)]
+            self.assertEqual(rest, want, (s, out))
+
+    def test_strongest_tiers_never_increase_in_strength(self):
+        for s in self.SAMPLES + ["X25519:P-256:P-521:X448:ffdhe2048:ffdhe8192:brainpoolP384r1"]:
+            out = fix_group_list(s, "strongest")
+            keys = [_strength_key(t.split(":")[0]) for t in out.split("/")]
+            self.assertEqual(keys, sorted(keys, reverse=True), (s, out))
+            self.assertEqual(len(keys), len(set(keys)), f"two tiers of equal strength: {out}")
+            self.assertTrue(out.startswith("SecP384r1MLKEM1024/"), out)
+
+    def test_strongest_keeps_order_when_list_removes_a_group(self):
+        s = "X25519:-P-256:P-384"
+        self.assertEqual(fix_group_list(s, "strongest"), fix_group_list(s, "default"))
 
     def test_default_values_untouched(self):
         for s in ("auto", "DEFAULT", "AUTO", "DEFAULT:-X448"):

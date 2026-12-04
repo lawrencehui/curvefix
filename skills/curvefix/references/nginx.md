@@ -12,7 +12,7 @@
 
 ## Fix
 
-`ssl_ecdh_curve X25519:secp384r1;` becomes `ssl_ecdh_curve X25519MLKEM768/X25519:secp384r1;`.
+`ssl_ecdh_curve X25519:secp384r1;` becomes `ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:secp384r1;`.
 Alternatively delete the line to return to `auto`, if nothing else depends on
 the restricted list.
 

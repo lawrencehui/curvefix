@@ -74,16 +74,25 @@ Preview, then write:
 python3 <skill-dir>/scripts/curvefix.py fix .            # unified diff, changes nothing
 python3 <skill-dir>/scripts/curvefix.py fix . --write    # apply
 python3 <skill-dir>/scripts/curvefix.py fix . --write --rule tls.nginx.ssl_ecdh_curve   # one rule
+python3 <skill-dir>/scripts/curvefix.py fix . --write --strongest   # strongest first (opt-in)
 ```
 
 What the fixes do (details and sources in `references/`):
 
 - **OpenSSL group lists** (nginx `ssl_ecdh_curve`, Apache
   `SSLOpenSSLConfCmd Groups|Curves`, HAProxy `curves`, Node `ecdhCurve`): put
-  the hybrid in a tier of its own in front, `X25519MLKEM768/<original list>`.
-  A flat `X25519MLKEM768:X25519:...` list is also rewritten: OpenSSL accepts
-  any key share in the current tier without asking for a better one, so a
-  client that predicts only X25519 is served classical X25519. Tested.
+  the three OpenSSL 3.5 hybrids in a tier of their own in front,
+  `X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/<original list>`.
+  Clients without post-quantum support see no change. A flat
+  `X25519MLKEM768:X25519:...` list is also rewritten: OpenSSL accepts any key
+  share in the current tier without asking for a better one, so a client that
+  predicts only X25519 is served classical X25519. Tested.
+- **Strongest first, only when the user asks for it**: `fix --strongest`
+  orders the list one tier per security strength,
+  `SecP384r1MLKEM1024/X25519MLKEM768:SecP256r1MLKEM768/secp384r1/X25519:prime256v1`.
+  Say what it costs before using it: classical clients that also support a
+  stronger group take an extra round trip and switch to it (for example
+  X25519 to P-384). Never choose it for the user.
 - **Caddy**: prepend `x25519mlkem768` to `curves`.
 - **OpenSSH**: prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`.
 - **Go**: add `godebug tlsmlkem=1` to a `go.mod` whose `go` line is below
