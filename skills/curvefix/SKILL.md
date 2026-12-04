@@ -1,6 +1,6 @@
 ---
 name: curvefix
-description: Find and fix classical-only key exchange and 256-bit elliptic-curve signatures in a codebase, in the priority order of the December 2026 NSA post-quantum advisory, by adding hybrid ML-KEM (X25519MLKEM768, mlkem768x25519-sha256) without removing anything. Use when the user mentions post-quantum, PQC, ML-KEM, X25519MLKEM768, harvest-now-decrypt-later, the NSA advisory PP-26-4956, CNSA 2.0, or asks to harden TLS/SSH config, ssl_ecdh_curve, CurvePreferences, KexAlgorithms, ecdhCurve, Caddy curves, or JWT ES256/EdDSA.
+description: Find and fix classical-only key exchange and 256-bit elliptic-curve signatures in a codebase, following the December 2026 NSA post-quantum advisory (PP-26-4956), by adding hybrid ML-KEM (X25519MLKEM768, mlkem768x25519-sha256) without removing anything. Use when the user mentions post-quantum, PQC, ML-KEM, X25519MLKEM768, harvest-now-decrypt-later, the NSA advisory PP-26-4956, CNSA 2.0, or asks to harden TLS/SSH config, ssl_ecdh_curve, CurvePreferences, KexAlgorithms, ecdhCurve, Caddy curves, or JWT ES256/EdDSA.
 license: MIT
 ---
 

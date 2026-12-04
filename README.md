@@ -22,8 +22,9 @@ OpenSSH and Go.
 
 ## Why
 
-The NSA advisory of 2 December 2026 (PP-26-4956) asks for post-quantum key
-exchange first, because traffic recorded today can be decrypted later.
+The NSA advisory of 2 December 2026 (PP-26-4956) starts with an inventory of
+where cryptography is used, then asks for TLS 1.3 with hybrid post-quantum key
+exchange, because traffic recorded today can be decrypted later.
 OpenSSL 3.5, OpenSSH 10 and Go 1.24 already do this by default, but common
 configuration switches it off:
 
@@ -112,7 +113,7 @@ openssl s_client -connect HOST:443 -tls1_3 -groups '*X25519:X25519MLKEM768' </de
 |---|---|---|
 | nginx, Apache, HAProxy, Node.js | Hybrids in their own first tier, original list after | OpenSSL 3.5+ (Node 22.20+ / 24.5+) |
 | Caddy | Prepend `x25519mlkem768` | Caddy 2.10+ |
-| OpenSSH | Prepend `mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com` | OpenSSH 9.9+ |
+| OpenSSH | Prepend `mlkem768x25519-sha256` (9.9+) and `sntrup761x25519-sha512@openssh.com` (8.5+), chosen by `--openssh` | OpenSSH 8.5+ |
 | Go `CurvePreferences` | Add the hybrid constants | go.mod `go 1.24`+ (all three on `1.26`+) |
 | Go `go.mod` below 1.24 | Add `godebug tlsmlkem=1` | Go 1.24+ toolchain |
 
@@ -143,7 +144,7 @@ Measured results: [references/tls-groups.md](skills/curvefix/references/tls-grou
 | Layer | What it checks | Result |
 |---|---|---|
 | [Golden tests](tests/fixtures/) | Exact findings and fixed output for every rule | 24 pass |
-| [Handshakes](tests/handshake/) | Real servers and clients in Docker, before and after each fix, across every stack above | 151 checks, 0 failures |
+| [Handshakes](tests/handshake/) | Real servers and clients in Docker, before and after each fix, across every stack above | 152 checks, 0 failures |
 | [Real repos](evals/) | Six open-source projects pinned to a commit; fixed Go repos must build and vet | All pass |
 | [Agent eval](evals/agent/) | Claude Code asked "Make this repo post-quantum ready.", scored by script | 10/10 in 3 runs with the skill; 6/10 without |
 
