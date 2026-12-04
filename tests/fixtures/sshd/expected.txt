@@ -1,0 +1,2 @@
+ssh.kex.classical etc/ssh/sshd_config:2
+ssh.kex.removed etc/ssh/sshd_config.d/10-hardening.conf:1

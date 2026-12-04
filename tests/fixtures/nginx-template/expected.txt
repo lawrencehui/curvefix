@@ -1,0 +1,1 @@
+tls.nginx.ssl_ecdh_curve conf/nginx/nginx.conf.jnj:2

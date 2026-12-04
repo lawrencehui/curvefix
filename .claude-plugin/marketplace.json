@@ -1,0 +1,12 @@
+{
+  "name": "curvefix",
+  "owner": { "name": "lawrencehui" },
+  "description": "Find and fix classical-only key exchange with hybrid post-quantum ML-KEM.",
+  "plugins": [
+    {
+      "name": "curvefix",
+      "source": "./",
+      "description": "Find and fix classical-only key exchange with hybrid post-quantum ML-KEM, without locking out any client."
+    }
+  ]
+}

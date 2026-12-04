@@ -1,0 +1,2 @@
+tls.nginx.ssl_ecdh_curve site.conf:1
+tls.nginx.ssl_ecdh_curve site.conf:2

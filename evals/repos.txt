@@ -1,0 +1,7 @@
+# repo                                  commit                                    go image for build/vet (- = none)
+Security-Onion-Solutions/securityonion  eb17d45a4cd54233eaa8eebd528df47cea1efea2  -
+adnanh/webhook                          2bbdeb9f90b5f98c7b7b8976881efd6da9f69571  golang:1.26-alpine
+vouch/vouch-proxy                       75741a1134700854162b0d278c56847f8b3c2e30  golang:1.27-alpine
+concourse/concourse                     ef88908011d330ad0c0d3fa87d91473a6a172eea  -
+hestiacp/hestiacp                       c0f474fe2e56f49323303e83b076b9d6856c43d6  -
+quay/quay                               cd9a48f516fe3484beed73a4b4c4bdce5df5f2fc  -

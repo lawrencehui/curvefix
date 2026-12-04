@@ -1,0 +1,1 @@
+go.tls.curve_preferences pkg/cfg/tls.go:30 fixable

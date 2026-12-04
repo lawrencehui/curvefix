@@ -1,0 +1,2 @@
+tls.nginx.ssl_ecdh_curve nginx.conf:5
+tls.nginx.ssl_ecdh_curve nginx.conf:9

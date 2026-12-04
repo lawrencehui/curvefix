@@ -1,0 +1,3 @@
+tls.nginx.ssl_ecdh_curve salt/nginx/etc/nginx.conf:106 fixable
+tls.nginx.ssl_ecdh_curve salt/nginx/etc/nginx.conf:148 fixable
+tls.nginx.ssl_ecdh_curve salt/nginx/etc/nginx.conf:182 fixable

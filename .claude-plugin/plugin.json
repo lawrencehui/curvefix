@@ -1,0 +1,10 @@
+{
+  "name": "curvefix",
+  "version": "0.1.0",
+  "description": "Find and fix classical-only key exchange with hybrid post-quantum ML-KEM, without locking out any client.",
+  "license": "MIT",
+  "repository": "https://github.com/lawrencehui/curvefix",
+  "author": {
+    "name": "lawrencehui"
+  }
+}

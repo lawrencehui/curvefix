@@ -1,0 +1,3 @@
+go.tls.curve_preferences alias.go:7
+go.tls.curve_preferences server.go:7
+go.tls.curve_preferences server.go:11

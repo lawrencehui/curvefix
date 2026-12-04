@@ -1,0 +1,2 @@
+go.tls.curve_preferences internal/certs/certs.go:138 fixable
+tls.nginx.ssl_ecdh_curve conf/nginx/nginx.conf.jnj:23 report

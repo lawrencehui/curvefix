@@ -1,0 +1,2 @@
+tls.haproxy.curves haproxy.cfg:2
+tls.haproxy.curves haproxy.cfg:4
