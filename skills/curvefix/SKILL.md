@@ -19,8 +19,9 @@ work, and report what is left for a human.
    or a certificate key rotates keys and can break verifiers; Terraform will
    destroy and recreate keys. Report them with the stopgap and stop.
 3. **Never touch an algorithm a third party mandates.** Apple APNs token auth,
-   the App Store Server API and Web Push VAPID require ES256. The scanner marks these `external`; leave
-   them and say why.
+   the App Store Server API and Web Push VAPID require ES256, and Route 53
+   DNSSEC requires an ECC_NIST_P256 KMS key. The scanner marks these
+   `external`; leave them and say why.
 4. **Check the version gate before writing a fix** (step 2). A fix applied to a
    server whose TLS library or OpenSSH is too old stops that server starting.
 5. **Never claim a fix works without its verify step passing.** If you cannot

@@ -105,7 +105,7 @@ openssl s_client -connect HOST:443 -tls1_3 -groups '*X25519:X25519MLKEM768' </de
 |---|---|---|
 | P0 | Key exchange with no post-quantum hybrid | Fixed, after a version check |
 | P1 | 256-bit elliptic-curve signatures and keys you control | Reported with a migration path |
-| P2 | Algorithms a third party mandates (Apple APNs, App Store, Web Push) | Reported, left alone |
+| P2 | Algorithms a third party mandates (Apple APNs, App Store, Web Push, Route 53 DNSSEC) | Reported, left alone |
 
 | Stack | Fix | Requires |
 |---|---|---|
@@ -141,7 +141,7 @@ Measured results: [references/tls-groups.md](skills/curvefix/references/tls-grou
 
 | Layer | What it checks | Result |
 |---|---|---|
-| [Golden tests](tests/fixtures/) | Exact findings and fixed output for every rule | 23 pass |
+| [Golden tests](tests/fixtures/) | Exact findings and fixed output for every rule | 24 pass |
 | [Handshakes](tests/handshake/) | Real servers and clients in Docker, before and after each fix, across every stack above | 151 checks, 0 failures |
 | [Real repos](evals/) | Six open-source projects pinned to a commit; fixed Go repos must build and vet | All pass |
 | [Agent eval](evals/agent/) | Claude Code asked "Make this repo post-quantum ready.", scored by script | 10/10 in 3 runs with the skill; 6/10 without |

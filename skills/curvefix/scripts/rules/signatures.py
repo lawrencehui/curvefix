@@ -6,7 +6,8 @@ with a stopgap and leaves the change to a human.
 
 Each finding is checked against known external constraints: if a third party
 mandates the algorithm (Apple APNs token auth, Web Push VAPID), the finding is
-marked external and the advice is to leave it alone.
+marked external and the advice is to leave it alone. In Terraform, a P-256 KMS
+key that Route 53 uses for DNSSEC signing is external too.
 """
 from __future__ import annotations
 
@@ -36,6 +37,11 @@ TF_ALG_RE = re.compile(r'(?m)^[ \t]*algorithm[ \t]*=[ \t]*"ED25519"')
 CM_RE = re.compile(r"(?ms)privateKey:\s*\n(?P<body>(?:[ \t]+\S[^\n]*\n?){1,6})")
 SSH_KEY_RE = re.compile(r"(?m)^(?:[^#\n]*\s)?(ssh-ed25519|ecdsa-sha2-nistp256)\s+AAAA")
 SWIFT_RE = re.compile(r"\b(P256|Curve25519)\.(Signing|KeyAgreement)\b")
+TF_BLOCK_RE = re.compile(r'(?m)^(resource|module|data)[ \t]+"([^"]+)"(?:[ \t]+"([^"]+)")?')
+
+DNSSEC_SERVICE = "dnssec-route53.amazonaws.com"
+DNSSEC_WHY = ("Route 53 DNSSEC requires its key-signing key to be a KMS key with key spec "
+              "ECC_NIST_P256; this cannot be changed from your side.")
 
 P1_REF = "references/signatures.md"
 
@@ -84,11 +90,40 @@ def scan_code(path, text):
                           m.group(0), msg, external=bool(ext_why), reference=P1_REF)
 
 
+def _tf_blocks(text):
+    """Top-level blocks as (address, start, end, resource type or None); address is T.N, module.N or data.T.N."""
+    heads = list(TF_BLOCK_RE.finditer(text))
+    for i, h in enumerate(heads):
+        kind, a, b = h.groups()
+        addr = f"module.{a}" if kind == "module" else (f"{a}.{b}" if kind == "resource" else f"data.{a}.{b}")
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        yield addr, h.start(), end, a if kind == "resource" else None
+
+
+def _dnssec_key(text, pos, blocks):
+    """True if the block holding pos is a Route 53 DNSSEC signing key: its policy names the
+    Route 53 DNSSEC service, or an aws_route53_key_signing_key in this file references it."""
+    for addr, start, end, _ in blocks:
+        if start <= pos < end:
+            if DNSSEC_SERVICE in text[start:end]:
+                return True
+            ref = re.compile(re.escape(addr) + r"[.\[]")
+            return any(rtype == "aws_route53_key_signing_key" and ref.search(text[s:e])
+                       for _, s, e, rtype in blocks)
+    return False
+
+
 def scan_tf(path, text):
+    blocks = list(_tf_blocks(text))
     for rx, what in ((TF_CURVE_RE, "tls_private_key with ecdsa_curve P256"),
                      (TF_KMS_RE, "KMS key spec ECC_NIST_P256"),
                      (TF_ALG_RE, "tls_private_key with algorithm ED25519")):
         for m in rx.finditer(text):
+            if rx is TF_KMS_RE and _dnssec_key(text, m.start(), blocks):
+                yield Finding("sig.terraform.external", "P2", "terraform", path, line_of(text, m.start()),
+                              m.group(0).strip(), f"{what} for DNSSEC signing. {DNSSEC_WHY} Leave it.",
+                              external=True, reference=P1_REF)
+                continue
             yield Finding("sig.terraform.256bit", "P1", "terraform", path, line_of(text, m.start()),
                           m.group(0).strip(),
                           f"{what}. Changing it replaces the key (terraform will destroy and recreate it): "

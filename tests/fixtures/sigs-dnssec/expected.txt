@@ -1,0 +1,3 @@
+sig.terraform.external infra/dnssec.tf:4
+sig.terraform.external infra/dnssec.tf:13
+sig.terraform.256bit infra/dnssec.tf:25
