@@ -45,7 +45,7 @@ results. Priorities:
 - **P2** informational: external mandates, sntrup-only SSH.
 
 Skim each finding. Files under `test/`, `docs/`, examples and vendored code
-are usually not deployed: say so and ask before changing them.
+may not be deployed: say so and ask before changing them.
 
 ### 2. Check the version gate for every P0 you will fix
 

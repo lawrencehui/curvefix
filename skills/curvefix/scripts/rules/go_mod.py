@@ -1,4 +1,5 @@
-"""P0: go.mod whose `go` line is older than 1.24, which turns ML-KEM off.
+"""P0: go.mod that leaves ML-KEM off: a `go` line older than 1.24 (fixable),
+or an explicit `godebug tlsmlkem=0` at any go line (report only).
 
 The Go toolchain sets GODEBUG defaults from the main module's go line
 (go.dev/doc/godebug). tlsmlkem changed in Go 1.24 with old value 0, so a module
@@ -24,16 +25,19 @@ def scan(path, text):
     if not m:
         return
     major, minor = int(m.group(1)), int(m.group(2))
-    if (major, minor) >= (1, 24):
-        return
+    # An explicit setting wins over the go line's default, whatever the go line
+    # says (OpenTofu sets tlsmlkem=0 on go 1.27), so check it first.
     dbg = GODEBUG_RE.search(text)
     if dbg:
         val = dbg.group(1) or dbg.group(2)
         if val == "1":
             return
-        yield Finding("go.mod.tlsmlkem_off", "P0", "go", path, line_of(text, dbg.start()), dbg.group(0).strip(),
+        at = dbg.start() + dbg.group(0).index("tlsmlkem")
+        yield Finding("go.mod.tlsmlkem_off", "P0", "go", path, line_of(text, at), dbg.group(0).strip(),
                       "go.mod explicitly sets tlsmlkem=0, turning post-quantum key exchange off. Someone chose this; check why before changing it.",
                       reference="references/go.md")
+        return
+    if (major, minor) >= (1, 24):
         return
     block = GODEBUG_BLOCK_RE.search(text)
     if block:

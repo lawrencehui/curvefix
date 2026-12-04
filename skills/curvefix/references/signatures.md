@@ -22,7 +22,7 @@ them, because each change rotates keys and must reach every verifier.
   algorithm" ([Apple](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns)).
 - Apple App Store Server API: "All JWTs must be signed with ES256"
   ([Apple](https://developer.apple.com/documentation/appstoreserverapi/generating-json-web-tokens-for-api-requests)).
-  The same file usually verifies Apple-signed JWS transactions, also ES256.
+  The same file may also verify Apple-signed JWS transactions, also ES256.
 - Web Push VAPID: the signature "MUST use ECDSA on the NIST P-256 curve"
   ([RFC 8292](https://www.rfc-editor.org/rfc/rfc8292#section-2)).
 

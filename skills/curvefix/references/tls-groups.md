@@ -27,9 +27,11 @@ share in the first tier, so no retry is ever requested. With
 client supports it, so the server asks for a retry and the connection ends on
 X25519MLKEM768.
 
-Who sends only an X25519 share? Any client configured `X25519` first, for
-example a proxy or CDN connecting to an origin, and older TLS stacks that
-predict one share. Browsers that send both shares are unaffected either way.
+Who sends only an X25519 share? Any client configured to predict `X25519`
+first, as the test client here is (`-groups '*X25519:X25519MLKEM768'`). We
+have not identified a widely used client that does this by default. A client
+that sends a hybrid share, as OpenSSL 3.5's default does, is unaffected either
+way.
 
 ## Tested
 

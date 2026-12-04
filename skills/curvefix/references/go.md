@@ -32,3 +32,7 @@ adding `godebug tlsmlkem=1` gives X25519MLKEM768; fixing only
   change to review.
 - Check: `go list -f '{{.DefaultGODEBUG}}' . | tr , '\n' | grep tlsmlkem`
   should print `tlsmlkem=1` or nothing.
+- An explicit `godebug tlsmlkem=0` in go.mod is reported at any go line and
+  never changed. In the one case found so far it is deliberate: OpenTofu's
+  go.mod (go 1.27.4) sets it with a comment citing problems with AWS Firewall and GCP services when
+  the default shipped. Ask why before proposing to remove it.

@@ -9,7 +9,7 @@
 #   fixed    `before` after `curvefix fix --write`
 #   fixflat  `flat` after `curvefix fix --write`
 # Clients:
-#   pqfirst      sends hybrid + X25519 key shares (modern browser)
+#   pqfirst      sends hybrid + X25519 key shares (like OpenSSL 3.5's default client)
 #   x25519first  supports the hybrid but predicts only an X25519 share
 #   classical    X25519 only, no hybrid support (old client)
 #   p256only     P-256 only (old client)

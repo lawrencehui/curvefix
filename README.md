@@ -30,33 +30,38 @@ exchange everywhere you can, because traffic recorded today can be decrypted
 once a large enough quantum computer exists.
 
 The good news: OpenSSL 3.5, OpenSSH 10, Go 1.24, Node 22.20+/24.5+ and Caddy
-2.10 all negotiate hybrid ML-KEM **by default**. The bad news: hardened
-configs switch it off, and they are common: a GitHub code search turned up
-classical-only settings in five well-known open-source projects, which are now
-part of the eval set (see [evals](#how-we-know-it-works)).
+2.10 all negotiate hybrid ML-KEM **by default**. The bad news: config
+switches it off. A GitHub code search turned up classical-only settings in
+five well-known open-source projects, which are now part of the eval set (see
+[evals](#how-we-know-it-works)).
 
-Worse, the snippet most guides give for nginx, and the one existing PQC skills
-emit, is subtly wrong:
+There is also a subtler case. The nginx line that the
+[TLSRef Configurator](https://github.com/tlsref/configurator) (formerly
+Mozilla's SSL Configuration Generator) outputs for OpenSSL 3.5 under its
+guideline 6.0, and that [pqc-doctor](https://github.com/cyberqtw/pqc-doctor)
+recommends, is a flat list:
 
 ```nginx
-ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;   # looks post-quantum
+ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;   # one tier
 ```
 
 OpenSSL treats a `:` list as one tier and accepts any key share the client
-already sent in that tier. A client that supports the hybrid but leads with
-X25519 (common for proxies and CDNs talking to origins) is served classical
-X25519, silently. curvefix writes the tiered form, which makes the server ask
-for the hybrid:
+already sent in that tier. A client that supports the hybrid but sends only an
+X25519 key share is served classical X25519. A client that sends a hybrid
+share, as OpenSSL 3.5's default client does, gets the hybrid either way. We
+have not yet identified a widely used client that sends only the X25519 share,
+so the real-world reach of this case is unmeasured. curvefix writes the
+tiered form, which makes the server ask that client for the hybrid:
 
 ```nginx
-ssl_ecdh_curve X25519MLKEM768/X25519:prime256v1;   # is post-quantum
+ssl_ecdh_curve X25519MLKEM768/X25519:prime256v1:secp384r1;   # hybrid tier first
 ```
 
 Measured, not assumed (nginx, HAProxy and Apache on OpenSSL 3.5.10):
 
 | Client | Flat list | curvefix's tiered list |
 |---|---|---|
-| sends hybrid + X25519 shares (modern browser) | X25519MLKEM768 | X25519MLKEM768 |
+| sends hybrid + X25519 shares (OpenSSL 3.5 default client) | X25519MLKEM768 | X25519MLKEM768 |
 | supports hybrid, sends only an X25519 share | **X25519** | **X25519MLKEM768** |
 | X25519 only (no post-quantum) | X25519 | X25519 |
 | P-256 only | P-256 | P-256 |
@@ -85,7 +90,13 @@ Measured, not assumed (nginx, HAProxy and Apache on OpenSSL 3.5.10):
 The Go module one surprised us. The toolchain picks GODEBUG defaults from your
 go.mod, so a module that says `go 1.23` or older gets **no post-quantum on any
 TLS connection, client or server, even built with Go 1.26**, and even if it
-names X25519MLKEM768 explicitly. Tested.
+names X25519MLKEM768 explicitly. Tested. Of the 300 most-starred Go
+repositories on GitHub, 51 of the 261 with a go.mod (19.5%) had a go line
+below 1.24 and none set `tlsmlkem=1` (4 December 2026; script and data in
+[evals/gomod-survey](evals/gomod-survey/)). Separately, OpenTofu turns it
+off on purpose: its go.mod says `go 1.27.4` and sets `tlsmlkem=0`, citing
+compatibility problems when the default shipped. curvefix reports such a
+setting rather than changing it.
 
 Rules it never breaks:
 
